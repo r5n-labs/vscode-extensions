@@ -55,7 +55,7 @@
     "generate": "bun run scripts/generateSnippets.ts",
     "generate:check": "bun run scripts/generateSnippets.ts --check",
     "package": "vsce package --no-dependencies",
-    "typescript": "tsc --noEmit",
+    "typescript": "bun check",
     "watch": "bun run scripts/build.ts --watch"
   },
   "devDependencies": {

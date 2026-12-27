@@ -36,7 +36,7 @@
     "vscode:prepublish": "bun run generate:check && bun run compile",
     "compile": "bun run scripts/build.ts",
     "package": "vsce package --no-dependencies",
-    "typescript": "tsc --noEmit",
+    "typescript": "bun check",
     "watch": "bun run scripts/build.ts --watch",
     "generate": "bun run scripts/buildGrammar.ts",
     "generate:check": "bun run scripts/buildGrammar.ts --check"

@@ -8,6 +8,6 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typescript": "tsc --noEmit"
+    "typescript": "bun check"
   }
 }

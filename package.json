@@ -18,7 +18,7 @@
     "lint": "oxlint . && oxfmt --check .",
     "lint:fix": "oxlint --fix . && oxfmt .",
     "test": "bun test",
-    "typescript": "tsc --noEmit && bun run --filter '*' typescript",
+    "typescript": "bun check && bun run --filter '*' typescript",
     "test:vscode": "bun run scripts/testInVsCode.ts"
   },
   "devDependencies": {
