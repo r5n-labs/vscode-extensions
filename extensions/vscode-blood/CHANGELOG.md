@@ -2,6 +2,23 @@
 
 All notable changes to Blood Lang Tools are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-27
+
+This version is made for Blood 0.0.25 and still works with Blood 0.0.20 to 0.0.24.
+
+### Added
+
+- `blood-lint.json` knows the setting `cache_keys` of Blood 0.0.24.
+
+### Changed
+
+- `blood-lint.json` marks `$schema` as deprecated, because Blood 0.0.24 and newer refuse a file with this key.
+
+### Fixed
+
+- With Blood 0.0.24 and newer, the quick fixes that add `@derive(Copy)` and that remove a service from `needs` appear again.
+- With these versions, lint findings again mark the name of a definition, or the service or failure in its header that they are about.
+
 ## [0.4.2] - 2026-12-25
 
 This version is made for Blood 0.0.23 and still works with Blood 0.0.20 to 0.0.22.

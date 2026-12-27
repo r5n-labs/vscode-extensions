@@ -2,6 +2,12 @@
 
 All notable changes to the **ES7+ React/Redux/React-Native snippets** extension are documented here. This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/) conventions.
 
+## [5.2.2] - 2026-12-27
+
+### Changed
+
+- The extension works in VS Code 1.100 and newer, not only from 1.118. You can install it again in editors that are based on an older version, such as Antigravity. Before VS Code 1.109, the test snippets appear in every file, not only in test files. Thanks to [@JowelislamHabib](https://github.com/JowelislamHabib).
+
 ## [5.2.1] - 2026-12-25
 
 ### Fixed
