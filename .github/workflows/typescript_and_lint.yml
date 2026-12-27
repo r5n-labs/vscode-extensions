@@ -131,6 +131,7 @@ jobs:
       # The installer of the same release checks the archive against the sums
       # and restores file times that blood needs, which unpacking would lose.
       - name: Install Blood
+        id: blood
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -142,7 +143,7 @@ jobs:
           New-Item -ItemType Directory $folder | Out-Null
           gh release download $tag --repo anomalyco/blood --dir $folder --pattern $archive --pattern SHA256SUMS.txt
           $installer = Join-Path $folder 'install.ps1'
-          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/$tag/tools/install/install.ps1" -OutFile $installer
+          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/$tag/tools/install/install.ps1" -OutFile $installer -MaximumRetryCount 6 -RetryIntervalSec 10
           $root = Join-Path $folder 'installed'
           pwsh -NoProfile -File $installer -ArchivePath (Join-Path $folder $archive) -ChecksumsPath (Join-Path $folder 'SHA256SUMS.txt') -InstallRoot $root -NoPathUpdate
           $bin = Join-Path $root 'bin'
@@ -152,6 +153,7 @@ jobs:
       - name: Unit tests
         run: bun test extensions/vscode-blood
 
+      # Without the compiler, most of these tests would only wait for a timeout.
       - name: Test in VS Code
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.blood.outcome == 'success' }}
         run: bun run test:vscode vscode-blood stable
