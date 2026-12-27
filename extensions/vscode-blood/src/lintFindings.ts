@@ -25,7 +25,7 @@ export type LintFinding = {
   readonly suggestion?: string | undefined;
   /** The qualified name of the definition the finding is about. */
   readonly definition: string;
-  /** Missing when the finding is about the whole definition. */
+  /** The code inside the definition, or nothing if it is about all of it. */
   readonly span?: LintSpan | undefined;
   /** Whether `blood lint --fix` would fix it. */
   readonly isFixable?: boolean;
@@ -79,6 +79,14 @@ const readSpan = (value: unknown): LintSpan | undefined => {
   };
 };
 
+/**
+ * Since Blood 0.0.24 a finding about a whole definition has a span too, from
+ * the visibility up to the name. The name says more and works with every
+ * version.
+ */
+const isAboutDefinition = (site: unknown): boolean =>
+  isObject(site) && site['kind'] === 'whole';
+
 const readFinding = (value: unknown): LintFinding | undefined => {
   if (!isObject(value)) return undefined;
   const { rule, severity, message, suggestion, def_name: definition } = value;
@@ -90,7 +98,9 @@ const readFinding = (value: unknown): LintFinding | undefined => {
     message,
     suggestion: typeof suggestion === 'string' ? suggestion : undefined,
     definition: typeof definition === 'string' ? definition : '',
-    span: readSpan(value['span']),
+    span: isAboutDefinition(value['site'])
+      ? undefined
+      : readSpan(value['span']),
     ...(value['fixable'] === true ? { isFixable: true } : {}),
   };
 };

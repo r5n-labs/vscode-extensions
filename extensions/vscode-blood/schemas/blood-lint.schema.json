@@ -7,7 +7,9 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "The address of a JSON schema. Blood ignores it."
+      "description": "The address of a JSON schema. The editor knows the schema of this file without it.",
+      "deprecationMessage": "Blood 0.0.24 and newer refuse a file with `$schema`. Remove it.",
+      "doNotSuggest": true
     },
     "allow": {
       "type": "array",
@@ -104,7 +106,7 @@
               "Compiler code: `Feature.Other` hides what was refused.",
               "A loop changes elements by index, where `for ... in mut` would do.",
               "A `let assert` whose pattern always matches.",
-              "An `if x is ... && ...` without `else` goes on when only the pattern matches.",
+              "An `if x is ... && ...` without `else` goes on when only the pattern matches. Blood 0.0.24 and newer accept this rule, but no longer check it.",
               "A struct with `@derive(Copy)` is larger than 64 bytes.",
               "The name of a public function has a suffix that Blood avoids.",
               "A public constructor is named `make` instead of `new`.",
@@ -163,6 +165,11 @@
     "lexicon": {
       "type": "boolean",
       "markdownDescription": "Whether the rules about names apply to this project. Without it, they apply to `std` and `pkg` folders only.",
+      "default": false
+    },
+    "cache_keys": {
+      "type": "boolean",
+      "markdownDescription": "Whether the rules about cache keys apply. They are for the source of the Blood compiler itself. Since Blood 0.0.24.",
       "default": false
     }
   }

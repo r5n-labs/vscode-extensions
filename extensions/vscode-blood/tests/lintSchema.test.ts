@@ -15,6 +15,8 @@ const ADDED: Readonly<Record<string, string>> = {
   bare_interp_access: '0.0.21',
   diverging_binary_operand: '0.0.23',
 };
+/** The first version that refuses keys it does not know. */
+const REFUSES_KEYS = '0.0.24';
 
 test('every rule has its own description', () => {
   // VS Code pairs the two lists by position.
@@ -49,15 +51,22 @@ test.skipIf(binary === undefined)(
       'namespace app\n\nfn main() {}\n',
     );
     const settings = {
-      $schema: 'any',
       allow: rules.filter(
         (rule) => !isOlderThan(binary.version, ADDED[rule] ?? '0'),
       ),
       affine: ['app.Cursor'],
       lexicon: true,
+      cache_keys: false,
     };
-    expect(Object.keys(settings)).toEqual(Object.keys(schema.properties));
+    expect(['$schema', ...Object.keys(settings)]).toEqual(
+      Object.keys(schema.properties),
+    );
     expect(await lint(settings)).toMatchObject({ _tag: 'Exited', code: 0 });
+    // The schema calls this key deprecated, because of the newer versions.
+    expect(await lint({ $schema: 'any' })).toMatchObject({
+      _tag: 'Exited',
+      code: isOlderThan(binary.version, REFUSES_KEYS) ? 0 : 2,
+    });
     // Blood does check the names, so the result above means something.
     expect(await lint({ allow: ['no_such_rule'] })).not.toMatchObject({
       code: 0,

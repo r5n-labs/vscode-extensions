@@ -11,15 +11,19 @@ import {
   type TextRange,
 } from '../src/lintFindings';
 
-/** Output of blood 0.0.20 for the project in fixtures/lint/project. */
+/** Output of blood for the project in fixtures/lint/project. */
 const FIXTURES = join(import.meta.dir, 'fixtures', 'lint');
+/** Of 0.0.20, and of 0.0.25 with a span for whole definitions too. */
+const OUTPUTS = ['findings.json', 'findings.0.0.25.json'] as const;
 const SOURCES = ['main.blood', 'names.blood', 'sub/text.blood'] as const;
 
 const read = (path: string): Promise<string> =>
   Bun.file(join(FIXTURES, path)).text();
 
-const readFindings = async (): Promise<readonly LintFinding[]> => {
-  const report = parseLintReport(await read('findings.json'));
+const readFindings = async (
+  output: (typeof OUTPUTS)[number] = 'findings.json',
+): Promise<readonly LintFinding[]> => {
+  const report = parseLintReport(await read(output));
   if (report._tag !== 'Linted') throw new Error(`unexpected ${report._tag}`);
   return report.findings;
 };
@@ -83,26 +87,31 @@ describe('parseLintReport', () => {
 });
 
 describe('spanRange', () => {
-  test('covers the snippet blood reports, also after emoji and tabs', async () => {
-    const text = await read('project/sub/text.blood');
-    const spans = (await readFindings()).flatMap(({ span }) => span ?? []);
+  test.each(OUTPUTS)(
+    'covers the snippet blood reports in %s',
+    async (output) => {
+      const text = await read('project/sub/text.blood');
+      const spans = (await readFindings(output)).flatMap(
+        ({ span }) => span ?? [],
+      );
 
-    expect(spans.map((span) => span.file)).toEqual(
-      Array.from({ length: 5 }, () => 'sub/text.blood'),
-    );
-    expect(
-      spans.map((span) => {
-        const range = spanRange(text, span);
-        return range && textAt(text, range);
-      }),
-    ).toEqual([
-      'marker.clone()',
-      '"🩸".clone()',
-      '"abcd".clone()',
-      'copy.clone()',
-      '"x".clone()',
-    ]);
-  });
+      expect(spans.map((span) => span.file)).toEqual(
+        Array.from({ length: 5 }, () => 'sub/text.blood'),
+      );
+      expect(
+        spans.map((span) => {
+          const range = spanRange(text, span);
+          return range && textAt(text, range);
+        }),
+      ).toEqual([
+        'marker.clone()',
+        '"🩸".clone()',
+        '"abcd".clone()',
+        'copy.clone()',
+        '"x".clone()',
+      ]);
+    },
+  );
 
   test('follows a span over several lines', () => {
     const text = 'let ż = "🩸" + (\n  1\n)\n';
@@ -129,7 +138,7 @@ describe('spanRange', () => {
 });
 
 describe('declarations', () => {
-  test('locates every finding about a whole definition', async () => {
+  test.each(OUTPUTS)('locates every whole definition in %s', async (output) => {
     const files = await Promise.all(
       SOURCES.map(async (file) => {
         const text = await read(`project/${file}`);
@@ -137,7 +146,7 @@ describe('declarations', () => {
       }),
     );
     const index = indexDeclarations(files);
-    const placed = (await readFindings())
+    const placed = (await readFindings(output))
       .filter(({ span }) => !span)
       .map(({ definition }) => {
         const places = index.get(definition) ?? [];
