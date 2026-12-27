@@ -2,6 +2,13 @@
 
 All notable changes to Blood Lang Tools are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-27
+
+### Changed
+
+- The description of `toolchain` in a manifest says that Blood 0.0.24 and 0.0.25 refuse a version older than 0.0.24. A project that pins 0.0.23 has to raise the entry. See [Troubleshooting](https://github.com/r5n-labs/vscode-extensions/blob/develop/extensions/vscode-blood/README.md#troubleshooting).
+- The README and the message about debugging on Windows describe Blood 0.0.25.
+
 ## [0.4.3] - 2026-12-27
 
 This version is made for Blood 0.0.25 and still works with Blood 0.0.20 to 0.0.24.
