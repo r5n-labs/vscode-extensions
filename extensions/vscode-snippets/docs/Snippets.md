@@ -12,7 +12,7 @@ Component snippets use the current filename by default. Set `componentNameSource
 I.E. `tsrcc`. Snippets with types appear only in TypeScript files.
 
 - The snippets of [libraries](#libraries) appear after you add them to `libraries`.
-- The snippets under [tests](#tests) appear only in test files, such as `*.test.*`, `*.spec.*` or anything in `__tests__`, `tests` or `e2e`.
+- The snippets under [tests](#tests) appear only in test files, such as `*.test.*`, `*.spec.*` or anything in `__tests__`, `tests` or `e2e`. Editors based on a version of VS Code before 1.109 offer them in every file.
 - Snippets that make a whole file are also in **Snippets: Fill File with Snippet**.
 - React Router snippets import from `react-router`. For v6, set `reactRouterPackage` to `react-router-dom`.
 

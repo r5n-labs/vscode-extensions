@@ -8,6 +8,7 @@ import {
   extensions,
   Position,
   Uri,
+  version,
   workspace,
   type CompletionList,
 } from 'vscode';
@@ -20,6 +21,12 @@ import {
 import { editorHasSnippets } from '../src/helpers/editorHasSnippets';
 
 const EXTENSION_ID = 'r5n.es-js-snippets';
+
+/** VS Code 1.109 is the first version that reads `include` of a snippet. */
+const readsInclude = (): boolean => {
+  const [major = 0, minor = 0] = version.split('.').map(Number);
+  return major > 1 || minor >= 109;
+};
 
 const extension = () => {
   const found = extensions.getExtension(EXTENSION_ID);
@@ -79,7 +86,7 @@ export const run = (): Promise<void> =>
       },
     },
     {
-      name: 'offers test snippets only in test files',
+      name: 'offers test snippets only in test files, if the editor can',
       run: async () => {
         const folder = await mkdtemp(join(tmpdir(), 'snippets-'));
         try {
@@ -91,7 +98,7 @@ export const run = (): Promise<void> =>
             return prefixes.includes('stest');
           };
           assertEqual(await offersTest('card.test.tsx'), true);
-          assertEqual(await offersTest('card.tsx'), false);
+          assertEqual(await offersTest('card.tsx'), !readsInclude());
         } finally {
           await rm(folder, { force: true, recursive: true });
         }
