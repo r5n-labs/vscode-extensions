@@ -2,6 +2,25 @@
 
 All notable changes to Blood Lang Tools are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2027-01-02
+
+This version is made for Blood 0.0.30 and still works with Blood 0.0.20 to 0.0.29.
+
+### Added
+
+- `blood-lint.json` knows the `blood_repo` setting of Blood 0.0.27 and the lint rules added in Blood 0.0.24 and 0.0.29.
+- Manifest completion and hover know `Grant.source`, `Package.windows` (`Windows`), `Ffi.archives` (`Archive`), `Ffi.links` and `Link.target`.
+
+### Changed
+
+- The README, manifest `toolchain` hints and Windows debugging message describe Blood 0.0.30, including the updated minimum `toolchain` pins (`0.0.26` for Blood 0.0.26–0.0.28, `0.0.29` for 0.0.29, and `0.0.30` for 0.0.30).
+
+### Fixed
+
+- With Blood 0.0.26 and newer, official package completion and hover read the catalog from `blood pkg search --json` (falling back to `blood guide packages --json` for older versions).
+- With Blood 0.0.26 and newer, debugging a test that runs on `Tasks.Deterministic` or `SimClock` still explains why it cannot be debugged natively, reading `warning[native_simulation]` when `blood test --list --json` is plan-only.
+- Recognised the Blood 0.0.26+ unlocked dependency refusal format (`external dependency '<name>' ... needs blood pkg lock`).
+
 ## [0.4.4] - 2026-12-27
 
 ### Changed
