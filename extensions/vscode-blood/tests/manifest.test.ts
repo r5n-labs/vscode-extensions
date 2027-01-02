@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { findBinary } from '../src/binary';
+import { findBinary, isOlderThan } from '../src/binary';
 import { runProcess } from '../src/process';
 import { findProjectRoot } from '../src/roots';
 
@@ -134,6 +134,7 @@ void mock.module('vscode', () => ({
 const {
   describePackage,
   parseOfficialPackages,
+  parseSearchPackages,
   placeAt,
   readDependencies,
   RECORDS,
@@ -309,7 +310,25 @@ describe('completion in a manifest', () => {
     const grant = await complete(
       'Package { grants: [Grant { via: ["a", "b"], allow_ffi: true, | }] }',
     );
-    expect(grant.labels).toEqual(['caps', 'allow_callbacks']);
+    expect(grant.labels).toEqual(['source', 'caps', 'allow_callbacks']);
+  });
+
+  test('keeps Ffi.links apart from per-OS sections, and Link.target inside links only', async () => {
+    const withLinks = await complete('Package { ffi: Ffi { links: [], | } }');
+    expect(withLinks.labels).toEqual(['symbols', 'archives']);
+    const withMacos = await complete(
+      'Package { ffi: Ffi { macos: Link {}, | } }',
+    );
+    expect(withMacos.labels).toContain('linux');
+    expect(withMacos.labels).not.toContain('links');
+    const inLinks = await complete(
+      'Package { ffi: Ffi { links: [Link { | }] } }',
+    );
+    expect(inLinks.labels).toContain('target');
+    const inSection = await complete(
+      'Package { ffi: Ffi { common: Link { | } } }',
+    );
+    expect(inSection.labels).not.toContain('target');
   });
 
   test.each([
@@ -423,6 +442,23 @@ test('reads the dependencies but not those in comments', () => {
   ]);
 });
 
+test('reads the packages from blood pkg search of Blood 0.0.26+', () => {
+  const answer = JSON.stringify({
+    schema_version: 1,
+    ok: true,
+    command: 'search',
+    packages: [
+      { name: 'csv', summary: 'CSV and TSV reading and writing' },
+      { name: 'proto.gen', summary: 'Protobuf code generation' },
+    ],
+  });
+  expect([...parseSearchPackages(answer)]).toEqual([
+    ['csv', 'CSV and TSV reading and writing'],
+    ['proto.gen', 'Protobuf code generation'],
+  ]);
+  expect([...parseSearchPackages('not json')]).toEqual([]);
+});
+
 test('reads the packages from the guide of Blood 0.0.20', () => {
   const guide = `# Packages and First-Party Libraries
 
@@ -463,9 +499,14 @@ test('describes a locked package', () => {
 });
 
 describe('a project that Blood refuses to read', () => {
-  // The messages are those of Blood 0.0.20.
+  // The messages are those of Blood 0.0.20 through 0.0.30.
   test.each([
     ['external dependency needs blood pkg lock', 'lock', undefined],
+    [
+      "external dependency 'csv' in package 'locked' (package.blood) needs blood pkg lock",
+      'lock',
+      'csv',
+    ],
     [
       '`csv` exceeds its package.blood edge: the dep has no locked entry',
       'lock',
@@ -877,9 +918,28 @@ const ask = async (manifest: string): Promise<string> => {
 };
 
 describe.skipIf(binary === undefined)('with an installed blood', () => {
+  const version = binary?.version ?? '0.0.0';
+  const hasWindows = !isOlderThan(version, '0.0.26');
+  const hasGrantSource = !isOlderThan(version, '0.0.27');
+  const hasArchives = !isOlderThan(version, '0.0.27');
+  const hasLinks = !isOlderThan(version, '0.0.29');
+  const skipped = (tag: string): readonly string[] => {
+    if (tag === 'Package') return hasWindows ? [] : ['windows'];
+    if (tag === 'Grant') return hasGrantSource ? [] : ['source'];
+    if (tag === 'Ffi') {
+      return ['links', ...(hasArchives ? [] : ['archives'])];
+    }
+    if (tag === 'Link') return ['target'];
+    return [];
+  };
+
   test('Blood knows every field and word, and we know every capability', async () => {
     const texts: Readonly<Record<string, string>> = {
       hash: `"blake3:${'0'.repeat(64)}"`,
+      sha256: `"${'0'.repeat(64)}"`,
+      url: '"https://example.com/native.tar.gz"',
+      target: '"linux-x64"',
+      icon: '"app.ico"',
       toolchain: `"${binary?.version}"`,
       via: '["a", "b"]',
       c_flags: '["-g"]',
@@ -893,15 +953,16 @@ describe.skipIf(binary === undefined)('with an installed blood', () => {
       if (texts[name] !== undefined) return texts[name];
       if (type === 'bool') return 'true';
       if (element === 'str') return inList('"app"');
-      if (element === 'Source') return '.Blood';
+      if (element === 'Source' || element === 'GrantSource') return '.Blood';
       if (element === 'Trust') return '.User';
       const words = Object.keys(WORDS[element] ?? {});
       if (words.length > 0) return inList(words.map((w) => `.${w}`).join(', '));
       return inList(record(element));
     };
     const record = (tag: string, without: readonly string[] = []): string => {
+      const omitted = new Set([...skipped(tag), ...without]);
       const fields = Object.entries(RECORDS[tag] ?? {})
-        .filter(([name]) => !without.includes(name))
+        .filter(([name]) => !omitted.has(name))
         .map(([name, { type }]) => `${name}: ${valueOf(name, type)}`);
       return `${tag} { ${fields.join(', ')} }`;
     };
@@ -922,6 +983,10 @@ describe.skipIf(binary === undefined)('with an installed blood', () => {
     const refusal =
       /has no field|is not a |wants |needs a field|twice|expected/;
     expect(await ask(all)).not.toMatch(refusal);
+    if (hasLinks) {
+      const withLinks = `Package { name: "app", ffi: Ffi { links: [Link { target: "linux", c_flags: ["-g"], ld_flags: ["-pthread"] }] } }`;
+      expect(await ask(withLinks)).not.toMatch(refusal);
+    }
     expect(await ask(all.replace('entry:', 'entri:'))).toMatch(
       "Package has no field 'entri'",
     );
@@ -931,14 +996,15 @@ describe.skipIf(binary === undefined)('with an installed blood', () => {
   }, 200_000);
 
   test('Blood reads the grants that were added', async () => {
-    const grant = 'Grant { via: ["a", "b"], caps: [.Fs] }';
-    const second = 'Grant { via: ["a", "c"], caps: [.Fs] }';
+    const source = hasGrantSource ? 'source: .Blood, ' : '';
+    const grant = `Grant { via: ["a", "b"], ${source}caps: [.Fs] }`;
+    const second = `Grant { via: ["a", "c"], ${source}caps: [.Fs] }`;
     const manifests = [
       'Package { name: "app" }',
       'Package {\n    name: "app" // the name\n}\n',
       'Package {\n    name: "app"\n    grants: []\n}\n',
       `Package {\n    name: "app"\n    grants: [\n        ${second} // checked\n    ]\n    caps: []\n}\n`,
-      'Package {\r\n    name: "app"\r\n    grants: [Grant { via: ["c", "b"], caps: [.Net] }]\r\n}\r\n',
+      `Package {\r\n    name: "app"\r\n    grants: [Grant { via: ["c", "b"], ${source}caps: [.Net] }]\r\n}\r\n`,
     ];
     for (const manifest of manifests) {
       const added = insertGrants(manifest, [grant]);

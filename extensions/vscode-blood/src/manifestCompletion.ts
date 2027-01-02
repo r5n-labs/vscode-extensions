@@ -92,6 +92,10 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
       doc: 'Allows indirect dependencies to do what they ask for. Only the manifest at the root of the project counts.',
     },
     ffi: { type: 'Ffi', doc: 'The C code and libraries of this package.' },
+    windows: {
+      type: 'Windows',
+      doc: 'Windows executable icon and version metadata for this package.',
+    },
     batches: {
       type: '[Batch]',
       doc: 'Groups of files that load together. The first batch that matches a file claims it.',
@@ -99,7 +103,7 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
     unloaded: { type: '[str]', doc: 'Path patterns of files to leave out.' },
     toolchain: {
       type: 'str',
-      doc: 'The exact Blood version for the project, such as `"0.0.25"`. Blood 0.0.24 and 0.0.25 refuse a version older than 0.0.24. In a workspace it belongs in `workspace.blood`.',
+      doc: 'The exact Blood version for the project, such as `"0.0.30"`. Blood 0.0.30 refuses a version older than 0.0.30. In a workspace it belongs in `workspace.blood`.',
     },
     trust: {
       type: 'Trust',
@@ -121,7 +125,7 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
     },
     toolchain: {
       type: 'str',
-      doc: 'The exact Blood version for the project, such as `"0.0.25"`. Blood 0.0.24 and 0.0.25 refuse a version older than 0.0.24.',
+      doc: 'The exact Blood version for the project, such as `"0.0.30"`. Blood 0.0.30 refuses a version older than 0.0.30.',
     },
   },
   Dep: {
@@ -141,6 +145,10 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
       type: '[str]',
       doc: 'The chain of packages from a direct dependency to the one that this allows, such as `["http", "tls"]`. Required.',
     },
+    source: {
+      type: 'GrantSource',
+      doc: 'Where the approved package comes from: `.Blood` or `.Git { url: "..." }`. Required since Blood 0.0.27.',
+    },
     caps: { type: '[Cap]', doc: 'The most that the package may do.' },
     ...CAPS_OF_DEPENDENCY,
   },
@@ -149,6 +157,28 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
     marks: { type: '[Mark]', doc: 'What is special about the batch.' },
     include: { type: '[str]', doc: 'Path patterns of its files.' },
     exclude: { type: '[str]', doc: 'Path patterns of files to leave out.' },
+  },
+  Windows: {
+    icon: {
+      type: 'str',
+      doc: 'A package-relative `.ico` file to embed in Windows binaries.',
+    },
+    product: {
+      type: 'str',
+      doc: 'The `ProductName` in Windows `VERSIONINFO`.',
+    },
+    description: {
+      type: 'str',
+      doc: 'The `FileDescription` in Windows `VERSIONINFO`.',
+    },
+    company: {
+      type: 'str',
+      doc: 'The `CompanyName` in Windows `VERSIONINFO`.',
+    },
+    copyright: {
+      type: 'str',
+      doc: 'The `LegalCopyright` in Windows `VERSIONINFO`.',
+    },
   },
   Path: {
     path: {
@@ -176,12 +206,38 @@ export const RECORDS: Readonly<Record<string, Fields>> = {
       type: '[str]',
       doc: 'The C names that the package may use or export. A `*` at the end stands for any rest.',
     },
+    archives: {
+      type: '[Archive]',
+      doc: 'Prebuilt native archives pinned by target and SHA-256.',
+    },
+    links: {
+      type: '[Link]',
+      doc: 'Target-matched native link entries. Excludes `common`, `macos`, `linux` and `windows`.',
+    },
     common: { ...LINK, doc: 'What to compile and link on every system.' },
     macos: { ...LINK, doc: 'What to compile and link on macOS only.' },
     linux: { ...LINK, doc: 'What to compile and link on Linux only.' },
     windows: { ...LINK, doc: 'What to compile and link on Windows only.' },
   },
+  Archive: {
+    target: {
+      type: 'str',
+      doc: 'A canonical Blood target name, such as `"linux-x64"` or `"macos-arm64"`. Required.',
+    },
+    url: {
+      type: 'str',
+      doc: 'The `https://` address of a `.tar.gz` or `.zip` archive. Required.',
+    },
+    sha256: {
+      type: 'str',
+      doc: 'The expected SHA-256 digest: 64 lowercase hexadecimal digits. Required.',
+    },
+  },
   Link: {
+    target: {
+      type: 'str',
+      doc: 'Which target this `links` entry applies to: `"macos"`, `"linux"`, `"windows"`, `"apple"`, or an exact target triple.',
+    },
     c_sources: { type: '[str]', doc: 'C files of the package to compile.' },
     include_dirs: { type: '[str]', doc: 'Folders with C headers.' },
     c_flags: { type: '[str]', doc: 'Flags for the C compiler.' },
@@ -198,7 +254,9 @@ const RECORD_DOCS: Readonly<Record<string, string>> = {
   Dep: 'A package that this one uses.',
   Grant: 'Allows an indirect dependency to do what it asks for.',
   Batch: 'A group of files that load together.',
+  Windows: 'Windows executable icon and version metadata.',
   Ffi: 'The C code and libraries of a package.',
+  Archive: 'A pinned prebuilt native archive for one target.',
   Link: 'What to compile and link.',
 };
 
@@ -238,10 +296,18 @@ export const WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
       Path: 'A member of this workspace, found by its folder.',
       Git: 'A package from a Git repository.',
     },
+    GrantSource: {
+      Blood:
+        "One of Blood's own packages, in the version that matches the compiler.",
+      Git: 'A package from a Git repository.',
+    },
   };
 
 /** A repository is pinned in one way only. */
 const SELECTORS = ['tag', 'branch', 'rev'];
+
+/** Per-OS FFI link keys, mutually exclusive with `links`. */
+const FFI_SECTIONS = ['common', 'macos', 'linux', 'windows'];
 
 const RECORD_SNIPPETS: Readonly<
   Record<string, Readonly<Record<string, string>>>
@@ -253,9 +319,13 @@ const RECORD_SNIPPETS: Readonly<
       'Dep { name: "$1", source: .Git { url: "$2", tag: "$3" } }',
   },
   Grant: {
-    'indirect dependency': 'Grant { via: ["$1", "$2"], caps: [$3] }',
+    'indirect dependency':
+      'Grant { via: ["$1", "$2"], source: .Blood, caps: [$3] }',
   },
   Batch: { files: 'Batch { name: "$1", include: ["$2"] }' },
+  Archive: {
+    archive: 'Archive { target: "$1", url: "$2", sha256: "$3" }',
+  },
 };
 
 const WORD_SNIPPETS: Readonly<Record<string, string>> = {
@@ -498,7 +568,28 @@ const readLockedNames = async (root: string): Promise<string[]> => {
   );
 };
 
-/** Reads the list of packages in `blood guide packages`. */
+/** Reads the list of packages in `blood pkg search --json` (Blood 0.0.26+). */
+export const parseSearchPackages = (json: string): Map<string, string> => {
+  const answer = parseObject(json);
+  const packages = Array.isArray(answer?.['packages'])
+    ? answer['packages']
+    : [];
+  const found = new Map<string, string>();
+  for (const entry of packages) {
+    if (!isObject(entry)) continue;
+    const { name, summary } = entry;
+    if (
+      typeof name === 'string' &&
+      name !== '' &&
+      typeof summary === 'string'
+    ) {
+      found.set(name, summary);
+    }
+  }
+  return found;
+};
+
+/** Reads the list of packages in `blood guide packages` (Blood 0.0.20–0.0.25). */
 export const parseOfficialPackages = (guide: string): Map<string, string> => {
   const list = guide.split('\n# Blood packages\n')[1] ?? '';
   const lines = list.matchAll(/^- (`[\w.]+`(?:, `[\w.]+`)*): (.+)$/gm);
@@ -538,6 +629,17 @@ export const createOfficialPackages = ({
   let known: Promise<ReadonlyMap<string, string>> | undefined;
   const load = async (): Promise<ReadonlyMap<string, string>> => {
     // Opens no store, so it need not wait for the commands of a project.
+    const searched = await runProcess(
+      binary.path,
+      ['pkg', 'search', '--json'],
+      { cwd: homedir(), timeoutMs: TIMEOUT_MS },
+    );
+    const fromSearch =
+      searched._tag === 'Exited' && searched.code === 0
+        ? parseSearchPackages(searched.stdout)
+        : new Map<string, string>();
+    if (fromSearch.size > 0) return fromSearch;
+
     const result = await runProcess(
       binary.path,
       ['guide', 'packages', '--json'],
@@ -549,7 +651,7 @@ export const createOfficialPackages = ({
       typeof guide === 'string' ? guide : '',
     );
     if (packages.size === 0) {
-      output.warn('Cannot read the list of packages from blood guide');
+      output.warn('Cannot read the list of packages from blood');
       known = undefined;
     }
     return packages;
@@ -664,16 +766,26 @@ const suggestFields = (
   { record, used, end, body }: Place,
   text: string,
 ): Suggestion[] => {
-  const written = topLevel(maskLiterals(text), body);
+  const code = maskLiterals(text);
+  const written = topLevel(code, body);
   const source = SOURCE.exec(written)?.[1];
   const isForeign =
     record === 'Grant' || source === 'Blood' || source === 'Git';
   const allowsCallbacks = isForeign && /\ballow_ffi\s*:\s*true\b/.test(written);
+  const isSectionLink =
+    record === 'Link' &&
+    /\b(?:common|macos|linux|windows)\s*:\s*Link\s*\{$/.test(
+      code.slice(0, body.start),
+    );
   // Blood refuses these together with, or without, another field.
   const isRefused = (name: string): boolean =>
     (record === 'Git' &&
       SELECTORS.includes(name) &&
       SELECTORS.some((selector) => used.has(selector))) ||
+    (record === 'Ffi' &&
+      ((name === 'links' && FFI_SECTIONS.some((key) => used.has(key))) ||
+        (FFI_SECTIONS.includes(name) && used.has('links')))) ||
+    (isSectionLink && name === 'target') ||
     (name === 'allow_callbacks' && !allowsCallbacks);
   // Renaming a field must not add a second value.
   const isNameOnly = /^\s*:/.test(text.slice(end));

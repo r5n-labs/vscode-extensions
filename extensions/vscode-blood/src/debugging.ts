@@ -274,7 +274,7 @@ const missingAdapter = (platform: string): string => {
     case 'darwin':
       return 'Debugging Blood needs lldb-dap, which comes with Xcode and its Command Line Tools. Run `xcode-select --install` in a terminal, or install the extension CodeLLDB.';
     case 'win32':
-      return 'Debugging Blood needs an lldb-dap.exe on PATH that starts. It comes with LLVM for Windows, and it needs the version of Python that LLVM was built with: python310.dll for LLVM 20. Breakpoints do not work on Windows yet, because Blood 0.0.25 does not tell the debugger about lines.';
+      return 'Debugging Blood needs an lldb-dap.exe on PATH that starts. It comes with LLVM for Windows, and it needs the version of Python that LLVM was built with: python310.dll for LLVM 20. Breakpoints do not work on Windows yet, because Blood 0.0.30 does not tell the debugger about lines.';
     default:
       return 'Debugging Blood needs lldb-dap 18 or newer on PATH. It comes with the package `lldb` of most Linux distributions. The extension CodeLLDB works too.';
   }
@@ -872,11 +872,15 @@ export const registerDebugging = (
     // Without an answer from the list, nothing is known about the test.
     if (signal.aborted) return { _tag: 'Cancelled' };
     if (!isText(result) && result._tag === 'Cancelled') return result;
-    if (isOnFibers) {
-      return 'it runs on fibers and a clock that only the virtual machine of `blood test` has. In a debugger it would give another result';
-    }
     const isBuilt =
       !isText(result) && result._tag === 'Exited' && result.code === 0;
+    // Blood 0.0.26+ leaves `fibers` unset during `--list` and warns on build.
+    if (
+      isOnFibers ||
+      (isBuilt && result.stderr.includes('warning[native_simulation]'))
+    ) {
+      return 'it runs on fibers and a clock that only the virtual machine of `blood test` has. In a debugger it would give another result';
+    }
     // A mistake in another test file stops `blood test`, but not a build.
     return isBuilt && refusal !== undefined ? refusal : result;
   };

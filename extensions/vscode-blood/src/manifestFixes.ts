@@ -99,6 +99,14 @@ export const readPackageProblem = (
       : undefined;
   }
   if (command === undefined) return undefined;
+  const unlocked = /^external dependency '([\w.]+)'/.exec(text)?.[1];
+  if (unlocked !== undefined) {
+    return {
+      command,
+      reason: `\`${unlocked}\` is not in package.lock yet`,
+      dependency: unlocked,
+    };
+  }
   if (text.startsWith('external dependency needs')) {
     return {
       command,

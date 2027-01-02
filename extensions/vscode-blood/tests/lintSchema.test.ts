@@ -14,9 +14,34 @@ const rules = known?.enum ?? [];
 const ADDED: Readonly<Record<string, string>> = {
   bare_interp_access: '0.0.21',
   diverging_binary_operand: '0.0.23',
+  cache_key_domain_literal: '0.0.24',
+  cache_key_duplicate_domain: '0.0.24',
+  cache_key_push_str_in_hash: '0.0.24',
+  cache_key_raw_blake3: '0.0.24',
+  cache_key_silent_some_pack: '0.0.24',
+  cache_key_sort_in_hash: '0.0.24',
+  cache_key_truncated_digest: '0.0.24',
+  cache_key_zero_hash_in_hash: '0.0.24',
+  default_boilerplate: '0.0.29',
+  enum_none_variant: '0.0.29',
+  forwarding_twin: '0.0.29',
+  into_param_order: '0.0.29',
+  lex_try_parse: '0.0.29',
+  mixed_namespace_dir: '0.0.29',
+  multi_namespace_file: '0.0.29',
+  omitted_default_field: '0.0.29',
+  result_str_return: '0.0.29',
+  retired_codename_prefix: '0.0.29',
+  shared_core_fan_in: '0.0.29',
+  str_to_bytes_forwarder: '0.0.29',
+  too_many_params: '0.0.29',
+  trivial_alias: '0.0.29',
+  trivial_is_predicate: '0.0.29',
 };
 /** The first version that refuses keys it does not know. */
 const REFUSES_KEYS = '0.0.24';
+/** The first version that knows `blood_repo`. */
+const BLOOD_REPO = '0.0.27';
 
 test('every rule has its own description', () => {
   // VS Code pairs the two lists by position.
@@ -57,10 +82,14 @@ test.skipIf(binary === undefined)(
       affine: ['app.Cursor'],
       lexicon: true,
       cache_keys: false,
+      ...(isOlderThan(binary.version, BLOOD_REPO) ? {} : { blood_repo: false }),
     };
-    expect(['$schema', ...Object.keys(settings)]).toEqual(
-      Object.keys(schema.properties),
-    );
+    const keys = [
+      '$schema',
+      ...Object.keys(settings),
+      ...(isOlderThan(binary.version, BLOOD_REPO) ? ['blood_repo'] : []),
+    ];
+    expect(keys).toEqual(Object.keys(schema.properties));
     expect(await lint(settings)).toMatchObject({ _tag: 'Exited', code: 0 });
     // The schema calls this key deprecated, because of the newer versions.
     expect(await lint({ $schema: 'any' })).toMatchObject({

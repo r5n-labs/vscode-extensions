@@ -60,7 +60,7 @@ Everything in the second table comes from your installed compiler: from `blood l
 
 ## What does not exist yet
 
-- Formatting. Blood 0.0.25 has no formatter.
+- Formatting. Blood 0.0.30 has no formatter.
 - Debugging of single files without a package.
 - VS Code for the Web.
 
@@ -78,7 +78,7 @@ Blood 0.0.21 is the first version with a release for Windows, and Blood calls it
 
 The tests of the extension also run on Windows, each day and with the latest Blood, in a real VS Code. They cover the language server, hover, completion, references, rename, quick fixes, tasks, the Run button, lint on save, and running tests. Some tests run on macOS and Linux only, such as those of creating a project, of package commands and of preparing a debug session. Nobody has tested the extension on Windows by hand yet.
 
-Breakpoints do not work on Windows. Blood 0.0.25 does not tell a debugger there which line a piece of the program belongs to. The `lldb-dap.exe` of LLVM also starts only with the version of Python that LLVM was built with, such as Python 3.10 for LLVM 20.
+Breakpoints do not work on Windows. Blood 0.0.30 does not tell a debugger there which line a piece of the program belongs to. The `lldb-dap.exe` of LLVM also starts only with the version of Python that LLVM was built with, such as Python 3.10 for LLVM 20.
 
 - Install Blood with its [guide for Windows](https://github.com/anomalyco/blood/blob/HEAD/docs/windows-bootstrap.md#install-it). It also needs LLVM and the Visual Studio Build Tools.
 - The extension looks for `blood.exe` on `PATH`, then in `%LOCALAPPDATA%\Programs\Blood\bin`. `bloodTools.path` must name a program, not a script such as `blood.cmd`.
@@ -120,7 +120,7 @@ Breakpoints do not work on Windows. Blood 0.0.25 does not tell a debugger there 
 
 Set breakpoints and press F5. Without a `launch.json`, this starts the `main` function of the open file, then the `entry` of its package, or asks you. When the program traps, for example at an index out of range, the debugger stops at that line. On macOS, a trap in a process that the program has forked ends that process with a signal while you debug.
 
-You see the values of variables if Blood describes them to the debugger. Blood 0.0.20 describes none. Blood 0.0.21 to 0.0.25 describe numbers, truth values and structs, but not every variable: enums, for example, are missing. A list shows its length and address, and a text only its address. This works with the LLDB of Xcode. The LLDB 21 of Linux shows no variables of a program that Blood 0.0.22 built.
+You see the values of variables if Blood describes them to the debugger. Blood 0.0.20 describes none. Blood 0.0.21 to 0.0.30 describe numbers, truth values and structs, but not every variable: enums, for example, are missing. A list shows its length and address, and a text only its address. This works with the LLDB of Xcode. The LLDB 21 of Linux shows no variables of a program that Blood 0.0.22 built.
 
 To debug a test, right-click its icon beside the line and choose **Debug Test**, or use the debug button in the Testing view. The debugger stops at your breakpoints and where an `assert` fails. Blood builds only functions for a debugger, so the extension builds the test as a function in a private copy of the project. This has some limits:
 
@@ -367,11 +367,14 @@ To keep your own dark theme and use these colours in `.blood` files only, add th
 
 | Installed Blood  | Oldest `toolchain` it accepts |
 | ---------------- | ----------------------------- |
+| 0.0.30           | 0.0.30                        |
+| 0.0.29           | 0.0.29                        |
+| 0.0.26 to 0.0.28 | 0.0.26                        |
 | 0.0.24 or 0.0.25 | 0.0.24                        |
 | 0.0.23           | 0.0.23                        |
 | 0.0.20 to 0.0.22 | 0.0.20                        |
 
-So a project that pins 0.0.23 stops working when you update Blood to 0.0.24 or 0.0.25. Raise the entry, and follow the upgrade steps in the [release notes of Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24), because that version also changes the language and the standard library.
+So a project that pins an older version stops working when you update Blood to 0.0.30. Raise the entry, and follow the upgrade steps in the [release notes of Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) (or `blood guide upgrading`), because newer versions also change the language and the standard library.
 
 The extension marks the entry and offers to change it; it never edits the manifest by itself. If the project needs a version that is not installed, the extension offers to download the compiler, which is over 100 MB. A task that you start works like `blood` in a terminal: Blood 0.0.23 and newer ask before they download the version, and older versions download it without asking.
 
